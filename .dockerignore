@@ -1,0 +1,12 @@
+node_modules
+.env
+.git
+logs
+
+**/node_modules
+**/.next
+**/.env*
+
+infrastructure/prometheus/metrics-token
+
+dist
