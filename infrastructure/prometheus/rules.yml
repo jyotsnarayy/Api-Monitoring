@@ -1,0 +1,24 @@
+groups:
+  - name: api-monitoring
+    rules:
+      - alert: MonitoringServiceUnavailable
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Monitoring service {{ $labels.job }} is unavailable'
+      - alert: ProcessorFailures
+        expr: sum(rate(processor_events_total{result="dlq"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Events are reaching the dead-letter queue'
+      - alert: ProcessingBacklog
+        expr: max(rabbitmq_queue_depth{queue="process"}) > 10000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'The event processing queue is growing'

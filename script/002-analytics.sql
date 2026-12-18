@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS api_metrics_1m (
+    tenant_id VARCHAR(24) NOT NULL,
+    project_id VARCHAR(24) NOT NULL,
+    environment VARCHAR(16) NOT NULL,
+    service_name VARCHAR(256) NOT NULL,
+    endpoint VARCHAR(500) NOT NULL,
+    method VARCHAR(10) NOT NULL,
+    bucket_start TIMESTAMPTZ NOT NULL,
+    request_count DOUBLE PRECISION NOT NULL,
+    success_count DOUBLE PRECISION NOT NULL,
+    error_count DOUBLE PRECISION NOT NULL,
+    retained_count BIGINT NOT NULL,
+    latency_sum DOUBLE PRECISION NOT NULL,
+    latency_min DOUBLE PRECISION NOT NULL,
+    latency_max DOUBLE PRECISION NOT NULL,
+    latency_histogram JSONB NOT NULL,
+    status_counts JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (tenant_id, project_id, bucket_start, environment, service_name, endpoint, method)
+);

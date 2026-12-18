@@ -1,13 +1,12 @@
 import winston from "winston";
-import config from "./env";
+import config from "./env.js";
 
 /**
- * Winston logger configration
- * Provides structured logging
+ * Winston logger configuration
+ * Provides logging!
  */
-const logger: winston.Logger = winston.createLogger({
+const logger = winston.createLogger({
   level: config.node_env === "production" ? "info" : "debug",
-
   format: winston.format.combine(
     winston.format.timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
     winston.format.errors({ stack: true }),
@@ -15,12 +14,11 @@ const logger: winston.Logger = winston.createLogger({
     winston.format.json(),
   ),
 
-  defaultMeta: { service: "api-monitoring" },
+  defaultMeta: { services: "api-monitoring" },
 
   transports: [
-    new winston.transports.File({
-      filename: "logs/error.log",
-    }),
+    new winston.transports.File({ filename: "logs/error.logs", level: "error" }),
+    new winston.transports.File({ filename: "logs/combined.logs" }),
   ],
 });
 

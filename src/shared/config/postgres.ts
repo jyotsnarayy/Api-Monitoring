@@ -1,15 +1,17 @@
-import { Pool, PoolClient, QueryResult, QueryResultRow } from "pg";
-import config from "./env";
-import logger from "./logger";
+import { metrics } from "../observability/metrics.js";
+import pg from "pg";
+import logger from "./logger.js";
+import config from "./env.js";
+
+const { Pool } = pg;
 
 class PostgresConnection {
-  private pool: Pool | null;
-
+  pool: pg.Pool | null;
   constructor() {
     this.pool = null;
   }
 
-  getPool(): Pool {
+  getPool() {
     if (!this.pool) {
       this.pool = new Pool({
         host: config.postgres.host,
@@ -18,74 +20,60 @@ class PostgresConnection {
         user: config.postgres.user,
         password: config.postgres.password,
         max: 20,
+        statement_timeout: 15000,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 2000,
       });
 
-      this.pool.on("error", (err: Error) => {
-        logger.error("Unexpected error on idle PG client", { err });
+      this.pool.on("error", (err) => {
+        logger.error("Unexpected error on idle PG Client", err);
       });
 
-      logger.info("PostgreSQL pool created");
+      logger.info("PG Pool Created");
     }
     return this.pool;
   }
 
-  async testConnection(): Promise<void> {
+  async testConnection() {
     try {
       const pool = this.getPool();
-      const client: PoolClient = await pool.connect();
+      const client = await pool.connect();
+      let result;
+      try {
+        result = await client.query("SELECT NOW()");
+      } finally {
+        client.release();
+      }
 
-      const result: QueryResult = await client.query("SELECT NOW()");
-      client.release();
-
-      logger.info("PostgreSQL connected succesfully", {
-        time: result.rows[0].now,
-      });
+      logger.info(`PG connected successfully at ${result.rows[0].now}`);
     } catch (error) {
-      logger.error("Failed to connect to PostgreSQL", { error });
+      logger.error("Failed to connect to PG", error);
+      throw error;
     }
   }
 
-  async query<T extends QueryResultRow = QueryResultRow>(
-    text: string,
-    params?: unknown[],
-  ): Promise<QueryResult<T>> {
+  async query<Row extends pg.QueryResultRow = pg.QueryResultRow>(text: string, params?: unknown[]) {
     const pool = this.getPool();
     const start = Date.now();
 
     try {
-      const result: QueryResult<T> = await pool.query(text, params);
+      const result = await pool.query<Row>(text, params);
       const duration = Date.now() - start;
-
-      logger.debug("Executed Query", {
-        text,
-        duration,
-        rows: result.rowCount,
-      });
-
+      logger.debug("Executed query", { text, duration, rows: result.rowCount });
       return result;
     } catch (error) {
-      logger.error("Query execution failed", {
-        text,
-        error,
-      });
+      logger.error("Query error: ", { text, error: error instanceof Error ? error.message : "Unknown database error" });
       throw error;
-    }
+    } finally { metrics.postgresDuration.observe((Date.now() - start) / 1000); }
   }
 
-  async close(): Promise<void> {
-    try {
-      if (this.pool) {
-        await this.pool.end();
-        this.pool = null;
-
-        logger.info("PostreSql pool closed");
-      }
-    } catch (error) {
-      logger.info("Failed to close PostreSQL pool", { error });
-      throw error;
+  async close() {
+    if (this.pool) {
+      await this.pool.end();
+      this.pool = null;
+      logger.info("PG pool closed!");
     }
   }
 }
+
 export default new PostgresConnection();

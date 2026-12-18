@@ -1,38 +1,45 @@
 class SecurityUtils {
   static PASSWORD_REQUIREMENTS = {
     minLength: parseInt(process.env.PASSWORD_MIN_LENGTH || "8"),
-    requireUpperCase:
+    requireUppercase:
       (process.env.PASSWORD_REQUIRE_UPPERCASE || "true") === "true",
-    requireLowerCase:
+    requireLowercase:
       (process.env.PASSWORD_REQUIRE_LOWERCASE || "true") === "true",
     requireNumbers: (process.env.PASSWORD_REQUIRE_NUMBERS || "true") === "true",
     requireSymbols: (process.env.PASSWORD_REQUIRE_SYMBOLS || "true") === "true",
   };
 
-  static validatePassword(password: string): {
-    success: boolean;
-    errors: string[];
-  } {
-    const errors: string[] = [];
+  /**
+   *
+   * @param {string} password
+   * @returns {Object} Validation res. with success flag and errors
+   */
+  static validatePassword(password: unknown) {
+    const errors = [];
     const requirements = this.PASSWORD_REQUIREMENTS;
 
-    if (!password) {
+    if (typeof password !== "string" || !password) {
       return {
         success: false,
         errors: ["Password is required"],
       };
     }
+
+    if (Buffer.byteLength(password, "utf8") > 72) {
+      errors.push("Password must be at most 72 UTF-8 bytes");
+    }
+
     if (password.length < requirements.minLength) {
       errors.push(
-        `Password must be at least ${requirements.minLength} characters long`,
+        `Password must be at least ${requirements.minLength} chars long!`,
       );
     }
 
-    if (requirements.requireUpperCase && !/[A-Z]/.test(password)) {
+    if (requirements.requireUppercase && !/[A-Z]/.test(password)) {
       errors.push("Password must contain at least one uppercase letter");
     }
 
-    if (requirements.requireLowerCase && !/[a-z]/.test(password)) {
+    if (requirements.requireLowercase && !/[a-z]/.test(password)) {
       errors.push("Password must contain at least one lowercase letter");
     }
 
@@ -41,24 +48,24 @@ class SecurityUtils {
     }
 
     if (requirements.requireSymbols && !/[^A-Za-z0-9]/.test(password)) {
-      errors.push("Password must contain at least one symbol");
+      errors.push("Password must contain at least one special character");
     }
 
-    //Common weak passswords
-    const weakPasswords: string[] = [
+    // Check for common weak passwords
+    const weakPassword = [
       "password",
       "123456",
       "qwerty",
-      "abc123",
       "admin",
       "letmein",
       "password123",
       "admin123",
+      "12345678",
       "welcome",
     ];
 
-    if (weakPasswords.includes(password.toLowerCase())) {
-      errors.push("Password is too common an d easily guessable");
+    if (weakPassword.includes(password.toLowerCase())) {
+      errors.push("Password is too common and easily guessable");
     }
 
     return {
